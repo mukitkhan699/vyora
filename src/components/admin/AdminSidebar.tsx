@@ -86,8 +86,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   };
 
   return (
-    <aside className="w-18 xl:w-64 h-screen sticky top-0 flex flex-col justify-between py-4 px-2 xl:px-4 border-r border-white/[0.08] z-20 select-none shrink-0 transition-all duration-200 bg-[#060910]">
-      <div className="flex flex-col gap-2">
+    <aside className="w-18 xl:w-64 h-screen sticky top-0 flex flex-col py-4 px-2 xl:px-4 border-r border-white/[0.08] z-20 select-none shrink-0 transition-all duration-200 bg-[#060910] overflow-hidden">
+      <div className="flex flex-col gap-2 min-h-0 flex-1">
         {/* Brand Header */}
         <div
           onClick={() => onSelectTab('overview')}
@@ -123,7 +123,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         )}
 
         {/* Navigation Items */}
-        <nav className="flex flex-col gap-1 mt-3" aria-label="Admin Navigation">
+        <nav className="flex flex-col gap-1 mt-3 min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain" aria-label="Admin Navigation">
           {filteredNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentTab === item.id;
@@ -155,7 +155,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       </div>
 
       {/* User Info & Logout */}
-      <div className="relative">
+      <div className="relative shrink-0 pt-2">
         {currentUser && (
           <div className="p-2 rounded-2xl border border-white/[0.06] bg-white/[0.02]">
             <div className="flex items-center gap-3 min-w-0 mx-auto xl:mx-0 mb-3">

@@ -79,12 +79,12 @@ export async function getAdminUsers(
     offset = 0,
     search = '',
     role = null,
-    suspended = false,
+    suspended,
     sortBy = 'created_at',
     sortOrder = 'desc',
   } = options;
 
-  const conditions: string[] = ['admin_role IS NOT NULL'];
+  const conditions: string[] = [];
   const params: unknown[] = [];
   let paramIndex = 1;
 
@@ -100,8 +100,8 @@ export async function getAdminUsers(
     paramIndex++;
   }
 
-  if (suspended) {
-    conditions.push('suspended_at IS NOT NULL');
+  if (suspended !== undefined) {
+    conditions.push(suspended ? 'suspended_at IS NOT NULL' : 'suspended_at IS NULL');
   }
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';

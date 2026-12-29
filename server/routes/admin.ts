@@ -327,7 +327,9 @@ export async function handleAdminRequest(
         offset: Number(searchParams.get('offset') || 0),
         search: searchParams.get('search') || undefined,
         role,
-        suspended: searchParams.get('suspended') === 'true',
+        suspended: searchParams.has('suspended')
+          ? searchParams.get('suspended') === 'true'
+          : undefined,
         sortBy: (searchParams.get('sortBy') as 'created_at' | 'username' | 'last_admin_action_at') || 'created_at',
         sortOrder: (searchParams.get('sortOrder') as 'asc' | 'desc') || 'desc',
       });

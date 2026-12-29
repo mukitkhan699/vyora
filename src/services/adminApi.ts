@@ -398,7 +398,7 @@ class AdminApiService {
     if (params.offset) searchParams.set('offset', String(params.offset));
     if (params.search) searchParams.set('search', params.search);
     if (params.role) searchParams.set('role', params.role);
-    if (params.suspended) searchParams.set('suspended', 'true');
+    if (params.suspended !== undefined) searchParams.set('suspended', String(params.suspended));
     if (params.sortBy) searchParams.set('sortBy', params.sortBy);
     if (params.sortOrder) searchParams.set('sortOrder', params.sortOrder);
 

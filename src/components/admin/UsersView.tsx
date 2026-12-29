@@ -66,7 +66,7 @@ export const UsersView: React.FC = () => {
         offset: (page - 1) * pageSize,
         search: search || undefined,
         role: roleFilter || undefined,
-        suspended: statusFilter === 'suspended',
+        suspended: statusFilter === 'all' ? undefined : statusFilter === 'suspended',
         sortBy,
         sortOrder,
       });
