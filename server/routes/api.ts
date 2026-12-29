@@ -471,14 +471,22 @@ export async function handleApiRequest(
     if (pathname === '/api/bookmarks' && method === 'GET') {
       const currentUserId = await requireUserId(req, res);
       if (!currentUserId) return true;
-      sendJson(res, 200, await dbAdapter.getBookmarks(currentUserId));
+      const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)));
+      const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
+      sendJson(res, 200, await dbAdapter.getBookmarks(currentUserId, { limit, offset }));
       return true;
     }
 
     if (pathname === '/api/notifications' && method === 'GET') {
       const currentUserId = await requireUserId(req, res);
       if (!currentUserId) return true;
-      sendJson(res, 200, await dbAdapter.getNotifications(currentUserId));
+      const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)));
+      const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
+      const [notifications, total] = await Promise.all([
+        dbAdapter.getNotifications(currentUserId, { limit, offset }),
+        dbAdapter.getNotificationsCount(currentUserId),
+      ]);
+      sendJson(res, 200, { notifications, total });
       return true;
     }
 

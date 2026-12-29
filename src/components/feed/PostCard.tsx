@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { 
   Heart, 
   Repeat2, 
@@ -33,7 +33,7 @@ interface PostCardProps {
   onDeletePost?: (postId: string) => void;
 }
 
-export const PostCard: React.FC<PostCardProps> = ({
+const PostCardComponent: React.FC<PostCardProps> = ({
   post,
   onPostClick,
   onReplyClick,
@@ -63,7 +63,7 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   const isAuthor = currentUser?.id === post.authorId;
 
-  const formatTime = (isoString: string) => {
+  const formatTime = useCallback((isoString: string) => {
     try {
       const date = new Date(isoString);
       const diffMs = Date.now() - date.getTime();
@@ -77,7 +77,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     } catch {
       return '';
     }
-  };
+  }, []);
 
   const handleLike = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -158,63 +158,69 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  const renderFormattedContent = (text: string) => {
-    const tokens = text.split(/(\s+)/);
-    return tokens.map((part, index) => {
-      if (part.startsWith('#') && part.length > 1) {
-        return (
-          <span
-            key={index}
-            onClick={(e) => {
-              e.stopPropagation();
-              onTagClick?.(part);
-            }}
-            className={`${accentTextClass} hover:underline cursor-pointer font-medium`}
-          >
-            {part}
-          </span>
-        );
-      }
-      if (part.startsWith('@') && part.length > 1) {
-        return (
-          <span
-            key={index}
-            onClick={(e) => {
-              e.stopPropagation();
-              onUserClick?.(part.slice(1));
-            }}
-            className={`${accentTextClass} hover:underline cursor-pointer font-medium`}
-          >
-            {part}
-          </span>
-        );
-      }
-      return part;
-    });
-  };
+  const renderFormattedContent = useCallback(
+    (text: string) => {
+      const tokens = text.split(/(\s+)/);
+      return tokens.map((part, index) => {
+        if (part.startsWith('#') && part.length > 1) {
+          return (
+            <span
+              key={index}
+              onClick={(e) => {
+                e.stopPropagation();
+                onTagClick?.(part);
+              }}
+              className={`${accentTextClass} hover:underline cursor-pointer font-medium`}
+            >
+              {part}
+            </span>
+          );
+        }
+        if (part.startsWith('@') && part.length > 1) {
+          return (
+            <span
+              key={index}
+              onClick={(e) => {
+                e.stopPropagation();
+                onUserClick?.(part.slice(1));
+              }}
+              className={`${accentTextClass} hover:underline cursor-pointer font-medium`}
+            >
+              {part}
+            </span>
+          );
+        }
+        return part;
+      });
+    },
+    [accentTextClass, onTagClick, onUserClick],
+  );
 
   const hoverBg = theme === 'light' ? 'hover:bg-slate-50' : 'hover:bg-white/[0.02]';
   const borderCol = theme === 'light' ? 'border-slate-200' : 'border-white/[0.06]';
 
-  const dropdownItems = [
-    {
-      id: 'copy',
-      label: 'Copy link to post',
-      icon: <LinkIcon className="w-3.5 h-3.5" />,
-      onClick: handleCopyLink,
-    },
-    ...(isAuthor
-      ? [
-          {
-            id: 'delete',
-            label: 'Delete post',
-            icon: <Trash2 className="w-3.5 h-3.5" />,
-            danger: true,
-            onClick: () => setIsDeleteDialogOpen(true),
-          },
-        ]
-      : []),
-  ];
+  const dropdownItems = useMemo(
+    () => [
+      {
+        id: 'copy',
+        label: 'Copy link to post',
+        icon: <LinkIcon className="w-3.5 h-3.5" />,
+        onClick: handleCopyLink,
+      },
+      ...(isAuthor
+        ? [
+            {
+              id: 'delete',
+              label: 'Delete post',
+              icon: <Trash2 className="w-3.5 h-3.5" />,
+              danger: true,
+              onClick: () => setIsDeleteDialogOpen(true),
+            },
+          ]
+        : []),
+    ],
+    [isAuthor, handleCopyLink],
+  );
 
   return (
     <>
@@ -480,3 +486,5 @@ export const PostCard: React.FC<PostCardProps> = ({
     </>
   );
 };
+
+export const PostCard = React.memo(PostCardComponent);

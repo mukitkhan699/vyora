@@ -1,4 +1,4 @@
-import React, { useState, Component, ErrorInfo, ReactNode } from 'react';
+import React, { useCallback, useState, Component, ErrorInfo, ReactNode } from 'react';
 import { ThemeProvider } from './context/ThemeContext.tsx';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { RealtimeProvider } from './context/RealtimeContext.tsx';
@@ -11,13 +11,13 @@ import { Timeline } from './components/feed/Timeline.tsx';
 import { PostDetailModal } from './components/feed/PostDetailModal.tsx';
 import { PostComposer } from './components/feed/PostComposer.tsx';
 import { Modal } from './components/common/Modal.tsx';
-import { ExploreView } from './components/explore/ExploreView.tsx';
-import { NotificationsView } from './components/notifications/NotificationsView.tsx';
-import { BookmarksView } from './components/bookmarks/BookmarksView.tsx';
-import { MessagesView } from './components/messages/MessagesView.tsx';
-import { ProfileView } from './components/profile/ProfileView.tsx';
-import { SettingsView } from './components/settings/SettingsView.tsx';
-import { QelariView } from './components/qelari/QelariView.tsx';
+import { LazyExploreView } from './components/lazy/LazyExploreView.tsx';
+import { LazyNotificationsView } from './components/lazy/LazyNotificationsView.tsx';
+import { LazyBookmarksView } from './components/lazy/LazyBookmarksView.tsx';
+import { LazyMessagesView } from './components/lazy/LazyMessagesView.tsx';
+import { LazyProfileView } from './components/lazy/LazyProfileView.tsx';
+import { LazySettingsView } from './components/lazy/LazySettingsView.tsx';
+import { LazyQelariView } from './components/lazy/LazyQelariView.tsx';
 import { LauncherSplash } from './components/common/LauncherSplash.tsx';
 import { LoginScreen } from './components/auth/LoginScreen.tsx';
 import { AdminRoute } from './components/admin/AdminRoute.tsx';
@@ -104,31 +104,31 @@ function MainApp() {
     return () => document.removeEventListener('contextmenu', handleContextMenu);
   }, [isAdminTab]);
 
-  const handlePostClick = (post: Post) => {
+  const handlePostClick = useCallback((post: Post) => {
     setSelectedPostId(post.id);
-  };
+  }, []);
 
-  const handleReplyClick = (post: Post) => {
+  const handleReplyClick = useCallback((post: Post) => {
     setSelectedPostId(post.id);
-  };
+  }, []);
 
-  const handleUserClick = (username: string) => {
+  const handleUserClick = useCallback((username: string) => {
     setTargetUsername(username);
     setCurrentTab('profile');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const handleTagClick = (tag: string) => {
+  const handleTagClick = useCallback((tag: string) => {
     setExploreQuery(tag);
     setCurrentTab('explore');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const handleSearch = (query: string) => {
+  const handleSearch = useCallback((query: string) => {
     setExploreQuery(query);
     setCurrentTab('explore');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
   const handleAdminLogout = () => {
     setCurrentTab('home');
@@ -214,7 +214,7 @@ function MainApp() {
           )}
 
           {currentTab === 'explore' && (
-            <ExploreView
+            <LazyExploreView
               initialQuery={exploreQuery}
               onPostClick={handlePostClick}
               onReplyClick={handleReplyClick}
@@ -224,14 +224,14 @@ function MainApp() {
           )}
 
           {currentTab === 'notifications' && (
-            <NotificationsView
+            <LazyNotificationsView
               onPostClick={(id) => setSelectedPostId(id)}
               onUserClick={handleUserClick}
             />
           )}
 
           {currentTab === 'bookmarks' && (
-            <BookmarksView
+            <LazyBookmarksView
               onPostClick={handlePostClick}
               onReplyClick={handleReplyClick}
               onUserClick={handleUserClick}
@@ -241,12 +241,12 @@ function MainApp() {
 
           {currentTab === 'messages' && (
             <MessageActionsProvider>
-              <MessagesView onOpenProfile={handleUserClick} />
+              <LazyMessagesView onOpenProfile={handleUserClick} />
             </MessageActionsProvider>
           )}
 
           {currentTab === 'profile' && (
-            <ProfileView
+            <LazyProfileView
               username={targetUsername || undefined}
               onBack={() => {
                 setTargetUsername(null);
@@ -260,11 +260,11 @@ function MainApp() {
           )}
 
           {currentTab === 'settings' && (
-            <SettingsView />
+            <LazySettingsView />
           )}
 
           {currentTab === 'qelari' && currentUser && (
-            <QelariView accountId={currentUser.id} onExit={() => setCurrentTab('home')} />
+            <LazyQelariView accountId={currentUser.id} onExit={() => setCurrentTab('home')} />
           )}
         </main>
 

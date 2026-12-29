@@ -60,6 +60,11 @@ export interface Notification {
   read: boolean;
 }
 
+export interface NotificationsResponse {
+  notifications: Notification[];
+  total: number;
+}
+
 export interface MessageAttachment {
   id: string;
   messageId: string;

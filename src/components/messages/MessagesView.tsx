@@ -599,7 +599,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ onOpenProfile, reset
     else socket.on('connect', join);
 
     const handleMessage = (incoming: Message, metadata?: { eventId?: string }) => {
-      applyRealtimeMessageEvent(
+      const applied = applyRealtimeMessageEvent(
         incoming,
         metadata,
         processedMessageEventIdsRef.current,
@@ -621,6 +621,9 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ onOpenProfile, reset
         },
         processedMessageNotificationEventIdsRef.current,
       );
+      if (applied && incoming.clientId) {
+        recordTiming(incoming.clientId, 'recipientRendered');
+      }
     };
 
     const handleEdit = (updated: Message) => {

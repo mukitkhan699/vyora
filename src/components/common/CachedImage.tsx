@@ -13,6 +13,9 @@ interface CachedImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement
   fallbackSrc?: string;
   contentType?: string;
   showSkeleton?: boolean;
+  width?: number | string;
+  height?: number | string;
+  decoding?: 'async' | 'sync' | 'auto';
 }
 
 export const CachedImage: React.FC<CachedImageProps> = ({
@@ -26,6 +29,9 @@ export const CachedImage: React.FC<CachedImageProps> = ({
   showSkeleton = true,
   onError,
   onLoad,
+  width,
+  height,
+  decoding = 'async',
   ...props
 }) => {
   const resolvedSrc = src && src.trim() ? resolveSource(src.trim()) : null;
@@ -88,6 +94,9 @@ export const CachedImage: React.FC<CachedImageProps> = ({
         ref={imageRef}
         src={currentSrc}
         alt={alt}
+        width={width}
+        height={height}
+        decoding={decoding}
         className={`${className} ${isLoadingState ? 'opacity-0' : 'opacity-100'} transition-opacity duration-200`}
         onError={handleError}
         onLoad={handleLoad}

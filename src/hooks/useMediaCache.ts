@@ -99,11 +99,16 @@ export interface UseCachedImageResult {
   hasFailed: boolean;
 }
 
+export interface UseCachedImageOptions {
+  cacheFullResolution?: boolean;
+}
+
 export function useCachedImage(
   assetId: string,
   conversationId: string,
   originalUrl: string,
-  contentType: string
+  contentType: string,
+  options: UseCachedImageOptions = {}
 ): UseCachedImageResult {
   const { getCachedBlob, cacheMedia } = useMediaCache();
   const [src, setSrc] = useState<string | null>(null);
@@ -145,7 +150,13 @@ export function useCachedImage(
           return;
         }
 
-        await cacheMedia(assetId, conversationId, blob, contentType);
+        await cacheMedia(
+          assetId,
+          conversationId,
+          blob,
+          contentType,
+          options.cacheFullResolution ?? false
+        );
 
         if (objectUrlRef.current) {
           URL.revokeObjectURL(objectUrlRef.current);
@@ -176,7 +187,15 @@ export function useCachedImage(
         objectUrlRef.current = null;
       }
     };
-  }, [assetId, conversationId, originalUrl, contentType, getCachedBlob, cacheMedia]);
+  }, [
+    assetId,
+    conversationId,
+    originalUrl,
+    contentType,
+    getCachedBlob,
+    cacheMedia,
+    options.cacheFullResolution,
+  ]);
 
   return { src, isLoading, hasFailed };
 }

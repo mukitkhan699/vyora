@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Search, Check, UserPlus, TrendingUp, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { useTheme } from '../../context/ThemeContext.tsx';
@@ -57,7 +57,10 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
       ? 'bg-slate-100 focus:bg-white border-slate-200 text-slate-900'
       : 'bg-[#0B0E14] focus:bg-[#070A0F] border-white/[0.08] focus:border-cyan-400 text-white';
 
-  const followRecommendations = Array.isArray(allUsers) ? allUsers.filter((u) => u.id !== currentUser?.id).slice(0, 3) : [];
+  const followRecommendations = useMemo(
+    () => (Array.isArray(allUsers) ? allUsers.filter((u) => u.id !== currentUser?.id).slice(0, 3) : []),
+    [allUsers, currentUser?.id],
+  );
 
   return (
     <aside className="hidden lg:flex flex-col gap-4 w-80 xl:w-88 p-4 min-h-screen sticky top-0 overflow-y-auto shrink-0 select-none">

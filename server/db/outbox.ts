@@ -9,6 +9,16 @@ export interface NewOutboxEvent {
   createdAt?: number;
 }
 
+let outboxWakeCallback: (() => void) | undefined;
+
+export function setOutboxWakeCallback(callback: () => void): void {
+  outboxWakeCallback = callback;
+}
+
+export function wakeOutboxDispatcher(): void {
+  outboxWakeCallback?.();
+}
+
 export async function enqueueOutboxEvent(
   client: Pick<PoolClient, 'query'>,
   event: NewOutboxEvent,

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { User, AppConfig } from '../types/index.ts';
+import { User, AppConfig, NotificationsResponse } from '../types/index.ts';
 import { api, AuthUser } from '../services/api.ts';
 import { adminApi, AdminUser, AdminRole, AdminPermissions } from '../services/adminApi.ts';
 import { clearAllData } from '../lib/messaging/database.ts';
@@ -104,10 +104,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshNotificationsCount = async () => {
     try {
-      const notifications = await api.getNotifications();
+      const response = await api.getNotifications();
+      const notifications = response?.notifications ?? [];
       setUnreadNotificationsCount(notifications.filter((notification) => !notification.read).length);
     } catch {
-      setUnreadNotificationsCount(0);
+      // Preserve the previous count on failure so a transient error does not
+      // misleadingly report zero unread notifications.
     }
   };
 

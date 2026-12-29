@@ -1,4 +1,4 @@
-import { Post, User, Notification, Message, Conversation, TrendItem, AppConfig, CallSession } from '../types/index.ts';
+import { Post, User, Notification, NotificationsResponse, Message, Conversation, TrendItem, AppConfig, CallSession } from '../types/index.ts';
 import { getBackendApiUrl } from '../config/backendUrl.ts';
 import { queryCache, type QueryCache, type QuerySnapshot } from './queryCache.ts';
 import { updateProfileQueries } from './profileCache.ts';
@@ -411,13 +411,19 @@ class ApiService {
 
     if (endpoint === '/notifications/read-all') {
       queryCache.updateMatching(prefix, (key, snapshot) => {
-        if (key.slice(prefix.length) !== '/notifications' || !Array.isArray(snapshot.data)) return null;
+        const resource = key.slice(prefix.length);
+        if (!resource.startsWith('/notifications')) return null;
+        const data = snapshot.data as NotificationsResponse | undefined;
+        if (!data || typeof data !== 'object' || !Array.isArray(data.notifications)) return null;
         return {
           ...snapshot,
-          data: (snapshot.data as Notification[]).map((notification) => ({
-            ...notification,
-            read: true,
-          })),
+          data: {
+            ...data,
+            notifications: data.notifications.map((notification) => ({
+              ...notification,
+              read: true,
+            })),
+          },
         };
       });
       return;
@@ -812,8 +818,8 @@ class ApiService {
   }
 
   // Notifications
-  public getNotifications(): Promise<Notification[]> {
-    return this.request<Notification[]>('/notifications');
+  public getNotifications(limit = 50, offset = 0): Promise<NotificationsResponse> {
+    return this.request<NotificationsResponse>(`/notifications?limit=${limit}&offset=${offset}`);
   }
 
   public markNotificationsRead(): Promise<{ success: boolean }> {

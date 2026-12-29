@@ -7,6 +7,7 @@ import {
 } from '../realtime-events.ts';
 import { HttpError } from '../errors.ts';
 import { evictUserFromConversation } from '../realtime.ts';
+import { recordMessageStage, MessageStages, monotonicNowMs } from '../lib/messaging/server-message-timing.ts';
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   const body = Buffer.from(JSON.stringify(payload));
@@ -146,6 +147,15 @@ export async function handleMessagingRequest(
   const convMessagesMatch = /^\/api\/conversations\/([^/]+)\/messages$/.exec(pathname);
   if (convMessagesMatch) {
     const conversationId = convMessagesMatch[1];
+
+    recordMessageStage({
+      conversationId,
+      senderId: currentUserId ?? undefined,
+      stage: MessageStages.httpRequestReceived,
+      startMs: monotonicNowMs(),
+      endMs: monotonicNowMs(),
+    });
+
     if (method === 'GET') {
       if (!currentUserId) {
         sendError(res, 401, 'Authentication required.');

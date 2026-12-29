@@ -58,7 +58,8 @@ export class CacheManager {
     assetId: string,
     conversationId: string,
     blob: Blob,
-    contentType: string
+    contentType: string,
+    cacheFullResolution: boolean = true
   ): Promise<void> {
     if (!this.accountId) throw new Error('Account ID not set');
 
@@ -70,7 +71,7 @@ export class CacheManager {
 
     const mediaType = getMediaType(contentType);
     const policy = getCachePolicy(contentType);
-    const shouldCacheFull = shouldCacheFullResolution(contentType);
+    const shouldCacheFull = cacheFullResolution && shouldCacheFullResolution(contentType);
 
     if (!shouldCacheFull) {
       return;
@@ -79,7 +80,7 @@ export class CacheManager {
     const metadata: StoredMediaMetadata = {
       assetId,
       conversationId,
-      localBlob: blob,
+      localBlob: cacheFullResolution ? blob : null,
       fileSize: blob.size,
       contentType,
       lastAccessed: Date.now(),
@@ -88,7 +89,7 @@ export class CacheManager {
       accountId: this.accountId,
     };
 
-    await this.ensureSpaceFor(blob.size, mediaType);
+    await this.ensureSpaceFor(cacheFullResolution ? blob.size : 0, mediaType);
     await upsertMediaMetadata(metadata);
   }
 

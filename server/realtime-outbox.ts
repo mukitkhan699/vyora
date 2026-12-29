@@ -10,6 +10,12 @@ import {
   getActiveConversationRecipients,
   lockConversationForPublication,
 } from './db/conversation-membership-lock.ts';
+import { setOutboxWakeCallback } from './db/outbox.ts';
+import {
+  recordMessageStage,
+  MessageStages,
+  monotonicNowMs,
+} from './lib/messaging/server-message-timing.ts';
 
 const MAX_ATTEMPTS = 10;
 const MAX_BACKOFF_MS = 15 * 60 * 1000;
@@ -76,6 +82,23 @@ export class RealtimeOutboxDispatcher {
   private loopPromise: Promise<void> | undefined;
   private pollTimer: NodeJS.Timeout | undefined;
   private wakePoll: (() => void) | undefined;
+  private wakePending = false;
+
+  /**
+   * Request an immediate dispatch pass without waiting for the next poll.
+   * Safe to call from any thread/task: `runLoop` is single-threaded and
+   * `dispatchOnce` is sequential, so wake-ups cannot start concurrent
+   * dispatches.
+   */
+  public wake(): void {
+    this.wakePending = true;
+    if (this.pollTimer) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = undefined;
+    }
+    this.wakePoll?.();
+    this.wakePoll = undefined;
+  }
 
   constructor(
     options: Partial<RealtimeOutboxOptions> = {},
@@ -123,6 +146,16 @@ export class RealtimeOutboxDispatcher {
 
   public async dispatchOnce(): Promise<number> {
     const claimed = await this.claimPendingEvents();
+    const claimTime = monotonicNowMs();
+    for (const event of claimed) {
+      recordMessageStage({
+        eventId: event.id,
+        conversationId: event.conversation_id ?? undefined,
+        stage: MessageStages.outboxClaimed,
+        startMs: claimTime,
+        endMs: claimTime,
+      });
+    }
     const results = await Promise.allSettled(
       claimed.map((event) => this.publishClaimedEvent(event)),
     );
@@ -147,6 +180,13 @@ export class RealtimeOutboxDispatcher {
   }
 
   private async waitForPoll(): Promise<void> {
+    // A wake-up after a committed transaction skips the poll interval so the
+    // newly enqueued event is dispatched immediately.
+    if (this.wakePending) {
+      this.wakePending = false;
+      return;
+    }
+
     await new Promise<void>((resolve) => {
       this.wakePoll = resolve;
       this.pollTimer = setTimeout(() => {
@@ -333,20 +373,54 @@ export class RealtimeOutboxDispatcher {
 
         if (leaseLost) return { published: false, retired: false, leaseLost: true };
         if (recipientIds.length > 0) {
-          const published = event.event_type === 'conversation.message'
-            ? await this.options.publishConversationMessage({
-                conversationId: event.conversation_id as string,
-                message: message!,
-                recipientIds,
-                eventId: event.id,
-              })
-            : await this.options.publishConversationMessageEdit({
-                conversationId: event.conversation_id as string,
-                message: message!,
-                recipientIds,
-                eventId: event.id,
-              });
-          if (!published) throw new Error('Realtime publisher unavailable.');
+          const publicationStart = monotonicNowMs();
+          let published = false;
+          try {
+            published = event.event_type === 'conversation.message'
+              ? await this.options.publishConversationMessage({
+                  conversationId: event.conversation_id as string,
+                  message: message!,
+                  recipientIds,
+                  eventId: event.id,
+                })
+              : await this.options.publishConversationMessageEdit({
+                  conversationId: event.conversation_id as string,
+                  message: message!,
+                  recipientIds,
+                  eventId: event.id,
+                });
+          } catch (error) {
+            recordMessageStage({
+              eventId: event.id,
+              conversationId: event.conversation_id ?? undefined,
+              stage: MessageStages.publicationFailed,
+              startMs: publicationStart,
+              endMs: monotonicNowMs(),
+              ok: false,
+              error: error instanceof Error ? error.name : 'UnknownError',
+            });
+            throw error;
+          }
+          if (!published) {
+            recordMessageStage({
+              eventId: event.id,
+              conversationId: event.conversation_id ?? undefined,
+              stage: MessageStages.publicationFailed,
+              startMs: publicationStart,
+              endMs: monotonicNowMs(),
+              ok: false,
+              error: 'publisherUnavailable',
+            });
+            throw new Error('Realtime publisher unavailable.');
+          }
+          recordMessageStage({
+            eventId: event.id,
+            conversationId: event.conversation_id ?? undefined,
+            stage: MessageStages.publicationCompleted,
+            startMs: publicationStart,
+            endMs: monotonicNowMs(),
+            ok: true,
+          });
         }
 
         const acknowledged = await client.query(
@@ -464,9 +538,11 @@ let activeDispatcher: RealtimeOutboxDispatcher | undefined;
 export function startRealtimeOutboxDispatcher(): () => Promise<void> {
   if (activeDispatcher) return () => activeDispatcher?.stop() ?? Promise.resolve();
   const dispatcher = new RealtimeOutboxDispatcher();
+  setOutboxWakeCallback(() => dispatcher.wake());
   activeDispatcher = dispatcher;
   dispatcher.start();
   return async () => {
+    setOutboxWakeCallback(() => {});
     await dispatcher.stop();
     if (activeDispatcher === dispatcher) activeDispatcher = undefined;
   };

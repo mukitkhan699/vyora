@@ -526,15 +526,19 @@ export class DatabaseAdapter {
     const postRow = await this.getPostRow(postId, currentUserId);
     if (!postRow) return { post: null, replies: [] };
     const post = postFromRow(postRow, currentUserId);
-    if (postRow.quote_post_id) {
-      const quoted = await this.getPostRow(postRow.quote_post_id, currentUserId);
-      if (quoted) post.quotePost = postFromRow(quoted, currentUserId);
-    }
-    const replies = await query<PostRow>(
+
+    // Quoted post and replies are independent lookups; fetch in parallel.
+    const quotedPromise = postRow.quote_post_id
+      ? this.getPostRow(postRow.quote_post_id, currentUserId)
+      : Promise.resolve<PostRow | null>(null);
+    const repliesPromise = query<PostRow>(
       `${postSelect} WHERE post.reply_to_post_id = $2 ORDER BY post.created_at ASC`,
       [currentUserId, postId],
     );
-    return { post, replies: replies.rows.map((row) => postFromRow(row, currentUserId)) };
+
+    const [quoted, repliesResult] = await Promise.all([quotedPromise, repliesPromise]);
+    if (quoted) post.quotePost = postFromRow(quoted, currentUserId);
+    return { post, replies: repliesResult.rows.map((row) => postFromRow(row, currentUserId)) };
   }
 
   private async getPostRow(postId: string, currentUserId: string): Promise<PostRow | null> {
@@ -646,16 +650,18 @@ export class DatabaseAdapter {
         [userId, postId],
       );
       const isLiked = !existing.rowCount;
+      let likesCount = 0;
       if (isLiked) {
         await connection.query(
           `INSERT INTO zunari_likes (user_id, post_id, created_at) VALUES ($1, $2, $3)
            ON CONFLICT DO NOTHING`,
           [userId, postId, Date.now()],
         );
-        await connection.query(
-          'UPDATE zunari_posts SET likes_count = likes_count + 1 WHERE id = $1',
+        const count = await connection.query<{ likes_count: number }>(
+          'UPDATE zunari_posts SET likes_count = likes_count + 1 WHERE id = $1 RETURNING likes_count',
           [postId],
         );
+        likesCount = Number(count.rows[0].likes_count);
         if (recipientId !== userId) {
           notification = await this.createNotification(connection, {
             recipientId: recipientId!,
@@ -667,16 +673,13 @@ export class DatabaseAdapter {
           });
         }
       } else {
-        await connection.query(
-          'UPDATE zunari_posts SET likes_count = GREATEST(0, likes_count - 1) WHERE id = $1',
+        const count = await connection.query<{ likes_count: number }>(
+          'UPDATE zunari_posts SET likes_count = GREATEST(0, likes_count - 1) WHERE id = $1 RETURNING likes_count',
           [postId],
         );
+        likesCount = Number(count.rows[0].likes_count);
       }
-      const count = await connection.query<{ likes_count: number }>(
-        'SELECT likes_count FROM zunari_posts WHERE id = $1',
-        [postId],
-      );
-      return { isLiked, likesCount: Number(count.rows[0].likes_count) };
+      return { isLiked, likesCount };
     });
     if (notification && recipientId) publishNotification(recipientId, notification);
     return result;
@@ -700,16 +703,18 @@ export class DatabaseAdapter {
         [userId, postId],
       );
       const isReposted = !existing.rowCount;
+      let repostsCount = 0;
       if (isReposted) {
         await connection.query(
           `INSERT INTO zunari_reposts (user_id, post_id, created_at) VALUES ($1, $2, $3)
            ON CONFLICT DO NOTHING`,
           [userId, postId, Date.now()],
         );
-        await connection.query(
-          'UPDATE zunari_posts SET reposts_count = reposts_count + 1 WHERE id = $1',
+        const count = await connection.query<{ reposts_count: number }>(
+          'UPDATE zunari_posts SET reposts_count = reposts_count + 1 WHERE id = $1 RETURNING reposts_count',
           [postId],
         );
+        repostsCount = Number(count.rows[0].reposts_count);
         if (recipientId !== userId) {
           notification = await this.createNotification(connection, {
             recipientId: recipientId!,
@@ -721,16 +726,13 @@ export class DatabaseAdapter {
           });
         }
       } else {
-        await connection.query(
-          'UPDATE zunari_posts SET reposts_count = GREATEST(0, reposts_count - 1) WHERE id = $1',
+        const count = await connection.query<{ reposts_count: number }>(
+          'UPDATE zunari_posts SET reposts_count = GREATEST(0, reposts_count - 1) WHERE id = $1 RETURNING reposts_count',
           [postId],
         );
+        repostsCount = Number(count.rows[0].reposts_count);
       }
-      const count = await connection.query<{ reposts_count: number }>(
-        'SELECT reposts_count FROM zunari_posts WHERE id = $1',
-        [postId],
-      );
-      return { isReposted, repostsCount: Number(count.rows[0].reposts_count) };
+      return { isReposted, repostsCount };
     });
     if (notification && recipientId) publishNotification(recipientId, notification);
     return result;
@@ -891,18 +893,29 @@ export class DatabaseAdapter {
     return Boolean(result.rowCount);
   }
 
-  public async getBookmarks(userId: string): Promise<Post[]> {
+  public async getBookmarks(
+    userId: string,
+    options: { limit?: number; offset?: number } = {},
+  ): Promise<Post[]> {
+    const limit = Math.min(100, Math.max(1, options.limit || 50));
+    const offset = Math.max(0, options.offset || 0);
     const result = await query<PostRow>(
       `${postSelect}
        JOIN zunari_bookmarks bookmark
          ON bookmark.post_id = post.id AND bookmark.user_id = $1
-       ORDER BY bookmark.created_at DESC`,
-      [userId],
+       ORDER BY bookmark.created_at DESC
+       LIMIT $2 OFFSET $3`,
+      [userId, limit, offset],
     );
     return result.rows.map((row) => postFromRow(row, userId));
   }
 
-  public async getNotifications(userId: string): Promise<Notification[]> {
+  public async getNotifications(
+    userId: string,
+    options: { limit?: number; offset?: number } = {},
+  ): Promise<Notification[]> {
+    const limit = Math.min(100, Math.max(1, options.limit || 50));
+    const offset = Math.max(0, options.offset || 0);
     const result = await query(
       `SELECT
          notification.id, notification.type, notification.post_id, notification.post_content,
@@ -918,10 +931,19 @@ export class DatabaseAdapter {
        FROM zunari_notifications notification
        JOIN zunari_users sender ON sender.public_id = notification.sender_id
        WHERE notification.recipient_id = $1
-       ORDER BY notification.created_at DESC`,
-      [userId],
+       ORDER BY notification.created_at DESC
+       LIMIT $2 OFFSET $3`,
+      [userId, limit, offset],
     );
     return result.rows.map((row) => makeNotification(row as Parameters<typeof makeNotification>[0]));
+  }
+
+  public async getNotificationsCount(userId: string): Promise<number> {
+    const result = await query<{ count: string }>(
+      'SELECT COUNT(*)::text AS count FROM zunari_notifications WHERE recipient_id = $1',
+      [userId],
+    );
+    return Number(result.rows[0]?.count || 0);
   }
 
   public async markNotificationsRead(userId: string): Promise<boolean> {

@@ -5,6 +5,9 @@ interface CdnImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 
   src?: string | null;
   fallbackSrc?: string;
   showSkeleton?: boolean;
+  width?: number | string;
+  height?: number | string;
+  decoding?: 'async' | 'sync' | 'auto';
 }
 
 function resolveSource(source: string): string {
@@ -19,6 +22,9 @@ export const CdnImage: React.FC<CdnImageProps> = ({
   showSkeleton = true,
   onError,
   onLoad,
+  width,
+  height,
+  decoding = 'async',
   ...props
 }) => {
   const [currentSrc, setCurrentSrc] = useState<string | null>(() => {
@@ -85,6 +91,9 @@ export const CdnImage: React.FC<CdnImageProps> = ({
         ref={imageRef}
         src={currentSrc}
         alt={alt}
+        width={width}
+        height={height}
+        decoding={decoding}
         className={`${className} ${isLoading ? 'opacity-0' : 'opacity-100'} transition-opacity duration-200`}
         onError={handleError}
         onLoad={handleLoad}

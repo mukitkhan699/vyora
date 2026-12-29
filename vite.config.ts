@@ -3,6 +3,16 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
 
+// Vendor libraries that change infrequently are split into their own chunk so
+// browser caching is preserved when only application code changes.
+const VENDOR_CHUNKS = [
+  'react',
+  'react-dom',
+  'socket.io-client',
+  'lucide-react',
+  'motion',
+];
+
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
@@ -13,6 +23,30 @@ export default defineConfig(() => {
     },
     optimizeDeps: {
       include: ['socket.io-client'],
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: (id) => {
+            if (id.includes('node_modules')) {
+              for (const vendor of VENDOR_CHUNKS) {
+                if (id.includes(`node_modules/${vendor}`)) {
+                  return `vendor-${vendor}`;
+                }
+              }
+              return 'vendor-other';
+            }
+            return undefined;
+          },
+          chunkFileNames: (chunkInfo) => {
+            const facadeModuleId = chunkInfo.facadeModuleId ?? '';
+            if (facadeModuleId.includes('node_modules')) {
+              return 'assets/vendor-[name].[hash].js';
+            }
+            return 'assets/[name].[hash].js';
+          },
+        },
+      },
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

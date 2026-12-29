@@ -3,11 +3,12 @@ import type { PoolClient } from 'pg';
 import { query, withTransaction } from './pool.ts';
 import { HttpError } from '../errors.ts';
 import { publishNotification } from '../realtime-events.ts';
-import { enqueueOutboxEvent } from './outbox.ts';
+import { enqueueOutboxEvent, wakeOutboxDispatcher } from './outbox.ts';
 import {
   lockConversationForMembershipChange,
   lockConversationForPublication,
 } from './conversation-membership-lock.ts';
+import { recordMessageStage, MessageStages, monotonicNowMs } from '../lib/messaging/server-message-timing.ts';
 import type { User } from '../../src/types/index.ts';
 
 export interface ConversationParticipant {
@@ -731,9 +732,13 @@ export class MessagingRepository {
     );
 
     const messageIds = messagesRes.rows.map((r) => r.id);
-    const attachmentsMap = await this.getAttachmentsForMessages(messageIds);
-    const reactionsMap = await this.getReactionsForMessages(messageIds);
-    const receiptsMap = await this.getReceiptsForMessages(messageIds);
+    // Attachments, reactions, and receipts are independent lookups that can
+    // run in parallel instead of sequentially, reducing database round trips.
+    const [attachmentsMap, reactionsMap, receiptsMap] = await Promise.all([
+      this.getAttachmentsForMessages(messageIds),
+      this.getReactionsForMessages(messageIds),
+      this.getReceiptsForMessages(messageIds),
+    ]);
 
     return messagesRes.rows.reverse().map((r) => ({
       id: r.id,
@@ -807,6 +812,15 @@ export class MessagingRepository {
     }
 
     const now = Date.now();
+    const txStartedAt = monotonicNowMs();
+    recordMessageStage({
+      conversationId,
+      senderId,
+      stage: MessageStages.transactionStarted,
+      startMs: txStartedAt,
+      endMs: txStartedAt,
+    });
+
     const result = await this.transaction(async (client) => {
       // Serialize sender authorization and message creation with membership changes.
       await lockConversationForPublication(client, conversationId);
@@ -926,7 +940,7 @@ export class MessagingRepository {
         [messageId, senderId, now],
       );
 
-      await enqueueOutboxEvent(client, {
+      const eventId = await enqueueOutboxEvent(client, {
         eventType: 'conversation.message',
         entityId: messageId,
         conversationId,
@@ -948,8 +962,35 @@ export class MessagingRepository {
         },
       });
 
-      return { messageId, isDuplicate: false };
+      return { messageId, isDuplicate: false, eventId };
     });
+
+    const committedAt = monotonicNowMs();
+    if (result.eventId) {
+      recordMessageStage({
+        eventId: result.eventId,
+        clientId: clientId ?? undefined,
+        conversationId,
+        senderId,
+        stage: MessageStages.outboxEnqueued,
+        startMs: committedAt,
+        endMs: committedAt,
+      });
+      recordMessageStage({
+        eventId: result.eventId,
+        clientId: clientId ?? undefined,
+        conversationId,
+        senderId,
+        stage: MessageStages.transactionCommitted,
+        startMs: txStartedAt,
+        endMs: committedAt,
+        ok: true,
+      });
+      // Wake the local durable outbox dispatcher immediately after commit.
+      // The periodic poll remains as recovery for missed wake-ups, restarts,
+      // and events created by other instances.
+      wakeOutboxDispatcher();
+    }
 
     let targetMsg: MessageRecord | null;
     if (this.loadSentMessage) {

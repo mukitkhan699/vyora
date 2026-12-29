@@ -1,9 +1,41 @@
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
 import { getRealtimeDatabaseUrl } from '../config.ts';
+import { recordMessageStage, MessageStages, monotonicNowMs } from '../lib/messaging/server-message-timing.ts';
 
 let pool: Pool | undefined;
 let migrationPool: Pool | undefined;
 let realtimeAdapterPool: Pool | undefined;
+
+interface QueryTiming {
+  queryText: string;
+  durationMs: number;
+  timestamp: number;
+}
+
+const queryTimings: QueryTiming[] = [];
+const MAX_QUERY_TIMINGS = 1000;
+
+function recordQueryTiming(queryText: string, durationMs: number): void {
+  const entry: QueryTiming = {
+    queryText: queryText.length > 200 ? queryText.slice(0, 200) + '…' : queryText,
+    durationMs,
+    timestamp: Date.now(),
+  };
+  if (queryTimings.length < MAX_QUERY_TIMINGS) {
+    queryTimings.push(entry);
+  } else {
+    queryTimings.shift();
+    queryTimings.push(entry);
+  }
+}
+
+export function getQueryTimings(): QueryTiming[] {
+  return queryTimings.slice();
+}
+
+export function clearQueryTimings(): void {
+  queryTimings.length = 0;
+}
 
 function getDatabaseUrl(): string {
   const connectionString = process.env.DATABASE_URL?.trim();
@@ -61,16 +93,22 @@ export function query<Row extends QueryResultRow = QueryResultRow>(
   text: string,
   values?: unknown[],
 ): Promise<QueryResult<Row>> {
-  return getPool().query<Row>(text, values);
+  const start = monotonicNowMs();
+  return getPool().query<Row>(text, values).then((result) => {
+    recordQueryTiming(text, monotonicNowMs() - start);
+    return result;
+  });
 }
 
 export async function withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+  const start = monotonicNowMs();
   const client = await getPool().connect();
   let destroyClient = false;
   try {
     await client.query('BEGIN');
     const result = await work(client);
     await client.query('COMMIT');
+    recordQueryTiming('TRANSACTION', monotonicNowMs() - start);
     return result;
   } catch (error) {
     try {

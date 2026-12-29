@@ -13,6 +13,7 @@ interface TimingCallback {
   (event: 'serverReceived' | 'databaseCommitted' | 'recipientEventPublished' | 'recipientReceived' | 'recipientRendered', timing: MessageTiming): void;
 }
 
+const MAX_CLIENT_TIMINGS = 1000;
 const timings = new Map<string, MessageTiming>();
 const callbacks: TimingCallback[] = [];
 
@@ -50,6 +51,12 @@ export function recordTiming(
       break;
   }
   callbacks.forEach((cb) => cb(event, timing));
+
+  // Keep the in-memory timing map bounded for long-lived clients.
+  if (timings.size > MAX_CLIENT_TIMINGS) {
+    const oldest = timings.keys().next().value;
+    if (typeof oldest === 'string') timings.delete(oldest);
+  }
 }
 
 export function getTiming(clientId: string): MessageTiming | undefined {
