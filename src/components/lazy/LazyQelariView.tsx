@@ -1,7 +1,7 @@
 import React, { Suspense } from 'react';
 import { PageSkeleton } from './SuspenseFallback.tsx';
 
-const QelariView = React.lazy(() => import('../qelari/QelariView.tsx'));
+const QelariView = React.lazy(() => import('../qelari/QelariView.tsx').then((mod) => ({ default: mod.QelariView })));
 
 interface LazyQelariViewProps {
   accountId: string;

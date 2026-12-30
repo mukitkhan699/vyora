@@ -86,6 +86,25 @@ function isUser(value: unknown): value is User {
     'username' in value && typeof value.username === 'string';
 }
 
+function isNotificationListEndpoint(endpoint: string): boolean {
+  const queryIndex = endpoint.indexOf('?');
+  const path = queryIndex === -1 ? endpoint : endpoint.slice(0, queryIndex);
+  if (path !== '/notifications') return false;
+  if (queryIndex === -1) return true;
+
+  const params = new URLSearchParams(endpoint.slice(queryIndex + 1));
+  const seen = new Set<string>();
+  for (const [key, value] of params) {
+    if ((key !== 'limit' && key !== 'offset') || seen.has(key)) return false;
+    seen.add(key);
+    if (!/^\d+$/.test(value)) return false;
+    const numeric = Number(value);
+    if (!Number.isSafeInteger(numeric)) return false;
+    if (key === 'limit' && (numeric < 1 || numeric > 100)) return false;
+  }
+  return true;
+}
+
 class ApiService {
   private csrfToken: string | null = null;
   private refreshing: Promise<AuthResponse> | null = null;
@@ -205,7 +224,7 @@ class ApiService {
     if (endpoint.startsWith('/posts?feed=')) return 30 * 1000;
     if (/^\/posts\/[^/]+$/.test(endpoint)) return 30 * 1000;
     if (endpoint === '/bookmarks') return 20 * 1000;
-    if (endpoint === '/notifications') return 15 * 1000;
+    if (isNotificationListEndpoint(endpoint)) return 15 * 1000;
     return 0;
   }
 
@@ -412,7 +431,7 @@ class ApiService {
     if (endpoint === '/notifications/read-all') {
       queryCache.updateMatching(prefix, (key, snapshot) => {
         const resource = key.slice(prefix.length);
-        if (!resource.startsWith('/notifications')) return null;
+        if (!isNotificationListEndpoint(resource)) return null;
         const data = snapshot.data as NotificationsResponse | undefined;
         if (!data || typeof data !== 'object' || !Array.isArray(data.notifications)) return null;
         return {

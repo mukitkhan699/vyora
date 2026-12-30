@@ -1,7 +1,7 @@
 import React, { Suspense } from 'react';
 import { PageSkeleton } from './SuspenseFallback.tsx';
 
-const BookmarksView = React.lazy(() => import('../bookmarks/BookmarksView.tsx'));
+const BookmarksView = React.lazy(() => import('../bookmarks/BookmarksView.tsx').then((mod) => ({ default: mod.BookmarksView })));
 
 interface LazyBookmarksViewProps {
   onPostClick: (post: any) => void;

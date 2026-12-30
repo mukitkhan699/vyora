@@ -1,7 +1,7 @@
 import React, { Suspense } from 'react';
 import { PageSkeleton } from './SuspenseFallback.tsx';
 
-const ProfileView = React.lazy(() => import('../profile/ProfileView.tsx'));
+const ProfileView = React.lazy(() => import('../profile/ProfileView.tsx').then((mod) => ({ default: mod.ProfileView })));
 
 interface LazyProfileViewProps {
   username?: string;

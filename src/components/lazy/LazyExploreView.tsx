@@ -1,7 +1,7 @@
 import React, { Suspense } from 'react';
 import { PageSkeleton } from './SuspenseFallback.tsx';
 
-const ExploreView = React.lazy(() => import('../explore/ExploreView.tsx'));
+const ExploreView = React.lazy(() => import('../explore/ExploreView.tsx').then((mod) => ({ default: mod.ExploreView })));
 
 interface LazyExploreViewProps {
   initialQuery?: string;
