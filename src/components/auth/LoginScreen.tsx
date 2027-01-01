@@ -17,11 +17,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { api } from '../../services/api.ts';
+import { getInitialAuthMode, type AuthMode } from './login-mode.ts';
 import { ZunariLogo } from '../common/ZunariLogo.tsx';
 import { Avatar } from '../common/Avatar.tsx';
 import { UserBadges } from '../common/UserBadges.tsx';
-
-type AuthMode = 'signin' | 'register' | 'forgot';
 
 export const LoginScreen: React.FC = () => {
   const {
@@ -35,7 +34,9 @@ export const LoginScreen: React.FC = () => {
     clearPendingVerification,
   } = useAuth();
 
-  const [mode, setMode] = useState<AuthMode>('signin');
+  const [mode, setMode] = useState<AuthMode>(() =>
+    typeof window === 'undefined' ? 'signin' : getInitialAuthMode(window.location.pathname),
+  );
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -107,16 +108,11 @@ export const LoginScreen: React.FC = () => {
     }
   };
 
-  const handleDemoLogin = async (demoUsername: string, demoPassword?: string) => {
-    setIsSubmitting(true);
+  const selectDemoAccount = (demoUsername: string) => {
+    setUsername(demoUsername);
+    setPassword('');
+    setAuthError(null);
     setNotice(null);
-    try {
-      await login(demoUsername, demoPassword || 'vyora123');
-    } catch {
-      // AuthContext exposes the error message.
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   const inputClass =
@@ -442,7 +438,7 @@ export const LoginScreen: React.FC = () => {
                         key={account.id}
                         type="button"
                         disabled={isSubmitting}
-                        onClick={() => handleDemoLogin(account.username, account.defaultPassword)}
+                        onClick={() => selectDemoAccount(account.username)}
                         className="group flex w-full cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] p-2 text-left transition-all hover:border-cyan-400/30 hover:bg-cyan-400/[0.06] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <span className="flex min-w-0 items-center gap-2">

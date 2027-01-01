@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminApi } from '../src/services/adminApi.ts';
 import { applySecurityHeaders } from './security-headers.ts';
+import { areDemoAccountsEnabled } from './config.ts';
 
 const ADMIN_API_SOURCE = readFileSync(
   new URL('../src/services/adminApi.ts', import.meta.url),
@@ -18,6 +19,14 @@ const AUDIT_LOG_VIEW_SOURCE = readFileSync(
   'utf8',
 );
 const SERVER_SOURCE = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
+const API_SOURCE = readFileSync(new URL('./routes/api.ts', import.meta.url), 'utf8');
+const AUTH_SOURCE = readFileSync(new URL('./auth.ts', import.meta.url), 'utf8');
+const ADMIN_AUTH_SOURCE = readFileSync(new URL('./auth/admin.ts', import.meta.url), 'utf8');
+const ADAPTER_SOURCE = readFileSync(new URL('./db/adapter.ts', import.meta.url), 'utf8');
+const LOGIN_SOURCE = readFileSync(
+  new URL('../src/components/auth/LoginScreen.tsx', import.meta.url),
+  'utf8',
+);
 const DASHBOARD_SOURCE = readFileSync(
   new URL('../src/components/admin/AdminDashboard.tsx', import.meta.url),
   'utf8',
@@ -207,10 +216,69 @@ describe('Admin static security headers', () => {
     } as unknown as IncomingMessage);
 
     assert.ok(headers['content-security-policy'].includes("default-src 'self' data: blob: https:"));
-    assert.ok(headers['content-security-policy'].includes('frame-ancestors *'));
+    assert.ok(headers['content-security-policy'].includes("frame-ancestors 'self'"));
+    assert.strictEqual(headers['content-security-policy'].includes('frame-ancestors *'), false);
+    assert.strictEqual(headers['x-frame-options'], 'SAMEORIGIN');
     assert.strictEqual(headers['x-content-type-options'], 'nosniff');
     assert.strictEqual(headers['referrer-policy'], 'strict-origin-when-cross-origin');
     assert.strictEqual(headers['strict-transport-security'], undefined);
+  });
+
+  describe('Demo account fail-closed configuration', () => {
+    test('allows demos only for explicit development/test opt-in', () => {
+      assert.strictEqual(areDemoAccountsEnabled({
+        NODE_ENV: 'development',
+        ALLOW_DEMO_ACCOUNTS: 'true',
+        DEMO_ACCOUNT_PASSWORD: 'local-test-password',
+      }), true);
+
+      assert.strictEqual(areDemoAccountsEnabled({
+        NODE_ENV: 'test',
+        ALLOW_DEMO_ACCOUNTS: 'true',
+        DEMO_ACCOUNT_PASSWORD: 'local-test-password',
+      }), true);
+
+      assert.strictEqual(areDemoAccountsEnabled({
+        NODE_ENV: 'development',
+      }), false);
+      assert.strictEqual(areDemoAccountsEnabled({
+        NODE_ENV: 'development',
+        ALLOW_DEMO_ACCOUNTS: 'true',
+      }), false);
+
+      assert.strictEqual(areDemoAccountsEnabled({
+        NODE_ENV: 'production',
+        ALLOW_DEMO_ACCOUNTS: 'true',
+        DEMO_ACCOUNT_PASSWORD: 'local-test-password',
+      }), false);
+
+      assert.strictEqual(areDemoAccountsEnabled({
+        NODE_ENV: 'staging',
+        ALLOW_DEMO_ACCOUNTS: 'true',
+        DEMO_ACCOUNT_PASSWORD: 'local-test-password',
+      }), false);
+
+      assert.strictEqual(areDemoAccountsEnabled({
+        ALLOW_DEMO_ACCOUNTS: 'true',
+      }), false);
+    });
+
+    test('API, login, and seeding contain fail-closed demo guards', () => {
+      assert.ok(API_SOURCE.includes('areDemoAccountsEnabled'));
+      assert.ok(API_SOURCE.includes("sendError(res, 404, 'Not found.', 'NOT_FOUND')"));
+      assert.strictEqual(API_SOURCE.includes('defaultPassword'), false);
+      assert.strictEqual(ADAPTER_SOURCE.includes('defaultPassword'), false);
+
+      assert.ok(AUTH_SOURCE.includes('areDemoAccountsEnabled'));
+      assert.ok(AUTH_SOURCE.includes('INITIAL_USERS.some'));
+      assert.ok(AUTH_SOURCE.includes('export async function seedDemoAccounts'));
+      assert.ok(AUTH_SOURCE.includes('process.env.DEMO_ACCOUNT_PASSWORD'));
+      assert.ok(ADAPTER_SOURCE.includes('areDemoAccountsEnabled'));
+      assert.ok(ADAPTER_SOURCE.includes('public async seedDemoData'));
+      assert.ok(ADMIN_ROUTES_SOURCE.includes('areDemoAccountsEnabled'));
+      assert.ok(ADMIN_AUTH_SOURCE.includes('areDemoAccountsEnabled'));
+      assert.strictEqual(LOGIN_SOURCE.includes('defaultPassword'), false);
+    });
   });
 
   test('preserves encrypted-socket HSTS behavior', () => {

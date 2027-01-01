@@ -4,7 +4,13 @@ import { useMessagingDB } from './useMessagingDB';
 
 interface CachedMediaResult {
   getCachedBlob: (assetId: string) => Promise<Blob | null>;
-  cacheMedia: (assetId: string, conversationId: string, blob: Blob, contentType: string) => Promise<void>;
+  cacheMedia: (
+    assetId: string,
+    conversationId: string,
+    blob: Blob,
+    contentType: string,
+    cacheFullResolution?: boolean
+  ) => Promise<void>;
   pinMedia: (assetId: string) => Promise<void>;
   unpinMedia: (assetId: string) => Promise<void>;
   evictMedia: (assetId: string) => Promise<void>;
@@ -40,10 +46,16 @@ export function useMediaCache(): CachedMediaResult {
   }, [ready, cacheManager]);
 
   const cacheMedia = useCallback(
-    async (assetId: string, conversationId: string, blob: Blob, contentType: string): Promise<void> => {
+    async (
+      assetId: string,
+      conversationId: string,
+      blob: Blob,
+      contentType: string,
+      cacheFullResolution?: boolean
+    ): Promise<void> => {
       if (!ready) return;
       try {
-        await cacheManager.cacheMedia(assetId, conversationId, blob, contentType);
+        await cacheManager.cacheMedia(assetId, conversationId, blob, contentType, cacheFullResolution);
       } catch (error) {
         console.warn('Failed to cache media:', error);
       }

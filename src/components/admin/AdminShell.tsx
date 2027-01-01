@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { ZCC } from '../../zcc';
-import { Activity, FileText, Flag, BadgeCheck, Sparkles, Plug, TableProperties, Users, Wallet, Gauge, ShieldCheck, ScrollText, ShieldAlert, Cpu, Bell } from 'lucide-react';
+import { Activity, FileText, Flag, BadgeCheck, Sparkles, Plug, TableProperties, Users, Wallet, Gauge, ShieldCheck, ScrollText, ShieldAlert, Cpu, Bell, ChevronLeft, ChevronRight, Menu, Settings, Sun, Moon, LogOut } from 'lucide-react';
 
 // Admin Navigation Data (matching prototype)
 export const ADMIN_NAV = [

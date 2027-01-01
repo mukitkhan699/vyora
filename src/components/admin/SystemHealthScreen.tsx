@@ -32,11 +32,11 @@ export const SystemHealthScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const getStatusColor = (status: HealthState): 'emerald' | 'amber' | 'red' | 'gray' => {
+  const getStatusColor = (status: HealthState): 'emerald' | 'amber' | 'rose' | 'gray' => {
     switch (status) {
       case 'healthy': return 'emerald';
       case 'degraded': return 'amber';
-      case 'unavailable': return 'red';
+      case 'unavailable': return 'rose';
       case 'not_monitored':
       case 'checking':
       default: return 'gray';

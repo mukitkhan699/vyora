@@ -11,6 +11,7 @@ const VENDOR_CHUNKS = [
   'socket.io-client',
   'lucide-react',
   'motion',
+  'livekit-client',
 ];
 
 export default defineConfig(() => {

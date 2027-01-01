@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
+import { areDemoAccountsEnabled } from '../config.ts';
 import { query, withTransaction } from '../db/pool.ts';
+import { INITIAL_USERS } from '../db/store.ts';
 import {
   getAuthUser,
   requireSessionWithCsrf,
@@ -178,6 +180,14 @@ export async function handleAdminRequest(
         } catch {
           // Audit write failure must not affect the auth response.
         }
+        sendError(res, 401, 'Invalid admin credentials.', 'INVALID_ADMIN_CREDENTIALS');
+        return true;
+      }
+
+      if (
+        !areDemoAccountsEnabled() &&
+        INITIAL_USERS.some((demoUser) => demoUser.id === user.public_id)
+      ) {
         sendError(res, 401, 'Invalid admin credentials.', 'INVALID_ADMIN_CREDENTIALS');
         return true;
       }

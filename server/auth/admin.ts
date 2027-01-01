@@ -1,5 +1,7 @@
 import { randomBytes, createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { areDemoAccountsEnabled } from '../config.ts';
+import { INITIAL_USERS } from '../db/store.ts';
 import { query, withTransaction } from '../db/pool.ts';
 import { HttpError } from '../errors.ts';
 import { getAuthUser, requireSessionWithCsrf, safeEqual } from '../auth.ts';
@@ -251,6 +253,13 @@ export async function getAdminSession(req: IncomingMessage): Promise<AdminSessio
 
   const user = userResult.rows[0];
   if (!user || !user.admin_role) {
+    await query('DELETE FROM zunari_admin_sessions WHERE session_token_hash = $1', [tokenHash]);
+    return null;
+  }
+  if (
+    !areDemoAccountsEnabled() &&
+    INITIAL_USERS.some((demoUser) => demoUser.id === row.admin_id)
+  ) {
     await query('DELETE FROM zunari_admin_sessions WHERE session_token_hash = $1', [tokenHash]);
     return null;
   }

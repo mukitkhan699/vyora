@@ -4,12 +4,10 @@
 // NOT intended for production use.
 
 import React, { useState } from 'react';
-import { useTheme } from '../context/ThemeContext';
 import { AdminShell } from './AdminShell';
 import { Loader, AlertCircle } from 'lucide-react';
 
 export const DesignFoundationTest: React.FC = () => {
-  const { theme, setTheme, sidebar, setSidebar, tokens } = useTheme();
   const [currentTab, setCurrentTab] = useState('overview');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
@@ -108,7 +106,7 @@ export const DesignFoundationTest: React.FC = () => {
             <h3 className="zc-section-head__title">User Growth</h3>
           </div>
           <div className="zc-card__body">
-            <div className="zc-chart zc-chart--line" style="height: 250px">
+            <div className="zc-chart zc-chart--line" style={{ height: '250px' }}>
               <div className="zc-chart__content">Chart would render here in production</div>
             </div>
           </div>

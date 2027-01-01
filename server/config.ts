@@ -192,6 +192,17 @@ function bool(value: string | undefined, fallback: boolean): boolean {
   return value !== 'false' && value !== '0';
 }
 
+export function areDemoAccountsEnabled(
+  environment: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return (
+    (environment.NODE_ENV === 'development' ||
+      environment.NODE_ENV === 'test') &&
+    environment.ALLOW_DEMO_ACCOUNTS === 'true' &&
+    (environment.DEMO_ACCOUNT_PASSWORD?.length ?? 0) >= 12
+  );
+}
+
 function nonNegativeInt(value: string | undefined, fallback: number): number {
   if (value === undefined) return fallback;
   const parsed = Number.parseInt(value, 10);

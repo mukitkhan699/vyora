@@ -6,7 +6,7 @@ import {
 } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { config } from './config.ts';
+import { areDemoAccountsEnabled, config } from './config.ts';
 import { INITIAL_USERS } from './db/store.ts';
 import { dbAdapter } from './db/adapter.ts';
 import { query, verifyDatabase, withTransaction } from './db/pool.ts';
@@ -210,6 +210,7 @@ export async function getSession(req: IncomingMessage): Promise<AuthSession | nu
   const result = await query<{
         token_hash: string;
         user_id: number | null;
+        public_id: string | null;
         csrf_token: string;
         expires_at: number;
         username: string | null;
@@ -220,6 +221,7 @@ export async function getSession(req: IncomingMessage): Promise<AuthSession | nu
     `SELECT
        s.token_hash,
        s.user_id,
+       u.public_id,
        s.csrf_token,
        s.expires_at,
        u.username,
@@ -235,6 +237,13 @@ export async function getSession(req: IncomingMessage): Promise<AuthSession | nu
 
   if (!row) return null;
   if (row.expires_at <= Date.now()) {
+    await query('DELETE FROM zunari_sessions WHERE token_hash = $1', [row.token_hash]);
+    return null;
+  }
+  if (
+    !areDemoAccountsEnabled() &&
+    INITIAL_USERS.some((demoUser) => demoUser.id === row.public_id)
+  ) {
     await query('DELETE FROM zunari_sessions WHERE token_hash = $1', [row.token_hash]);
     return null;
   }
@@ -466,13 +475,14 @@ export async function handleLogin(req: IncomingMessage, res: ServerResponse): Pr
   // Find by username OR email
   const userResult = await query<{
     id: number;
+    public_id: string;
     username: string;
     email: string | null;
     password_hash: string;
     email_verified: boolean;
     created_at: number | string;
   }>(
-    `SELECT id, username, email, password_hash, email_verified, created_at
+    `SELECT id, public_id, username, email, password_hash, email_verified, created_at
      FROM zunari_users
      WHERE lower(username) = lower($1) OR lower(email) = lower($1)
      LIMIT 1`,
@@ -481,6 +491,13 @@ export async function handleLogin(req: IncomingMessage, res: ServerResponse): Pr
   const user = userResult.rows[0];
 
   if (!user) {
+    throw new HttpError(401, 'Invalid username or password.', 'INVALID_CREDENTIALS');
+  }
+
+  if (
+    !areDemoAccountsEnabled() &&
+    INITIAL_USERS.some((demoUser) => demoUser.id === user.public_id)
+  ) {
     throw new HttpError(401, 'Invalid username or password.', 'INVALID_CREDENTIALS');
   }
 
@@ -820,8 +837,9 @@ export async function initAuth(): Promise<void> {
 }
 
 export async function seedDemoAccounts(): Promise<void> {
-  const defaultPassword = 'vyora123';
-  const hashedPassword = await hashPassword(defaultPassword);
+  const demoPassword = process.env.DEMO_ACCOUNT_PASSWORD;
+  if (!areDemoAccountsEnabled() || !demoPassword) return;
+  const hashedPassword = await hashPassword(demoPassword);
 
   for (const user of INITIAL_USERS) {
     const existing = await query(

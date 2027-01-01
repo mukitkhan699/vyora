@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { config } from '../config.ts';
+import { areDemoAccountsEnabled, config } from '../config.ts';
 import { dbAdapter } from '../db/adapter.ts';
 import {
   getAuthUser,
@@ -137,12 +137,13 @@ export async function handleApiRequest(
     }
 
     if (pathname === '/api/auth/demo-accounts' && method === 'GET') {
+      if (!areDemoAccountsEnabled()) {
+        sendError(res, 404, 'Not found.', 'NOT_FOUND');
+        return true;
+      }
       const accounts = await dbAdapter.getDemoAccounts();
       sendJson(res, 200, {
-        accounts: accounts.map((entry) => ({
-          ...entry.user,
-          defaultPassword: entry.defaultPassword,
-        })),
+        accounts: accounts.map((entry) => entry.user),
       });
       return true;
     }

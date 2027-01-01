@@ -1,5 +1,6 @@
 import { describe, test, before, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const backendUrlSpec = new URL(
   '../../config/backendUrl.ts',
@@ -91,6 +92,16 @@ mock.module(import.meta.resolve('react'), {
 } as any);
 
 describe('Route-level lazy loading', () => {
+  test('call controls and LiveKit stay behind a lazy import', () => {
+    const callContextSource = readFileSync(
+      new URL('../../context/CallContext.tsx', import.meta.url),
+      'utf8',
+    );
+
+    assert.match(callContextSource, /React\.lazy\(\(\) =>\s*import\('\.\.\/components\/calling\/CallOverlay\.tsx'\)/);
+    assert.match(callContextSource, /React\.Suspense/);
+  });
+
   before(async () => {
     for (const route of ROUTES) {
       const beforeCount = capturedLoaders.length;

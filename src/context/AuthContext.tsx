@@ -15,7 +15,7 @@ interface AuthContextType {
   currentUser: User | null;
   isAuthenticated: boolean;
   allUsers: User[];
-  demoAccounts: Array<User & { defaultPassword?: string }>;
+  demoAccounts: User[];
   login: (username: string, password: string) => Promise<User>;
   register: (data: { username: string; email: string; password: string; name?: string }) => Promise<RegisterResult>;
   logout: () => Promise<void>;
@@ -67,7 +67,7 @@ function toUser(user: AuthUser | User | null | undefined): User | null {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [allUsers, setAllUsers] = useState<User[]>([]);
-  const [demoAccounts, setDemoAccounts] = useState<Array<User & { defaultPassword?: string }>>([]);
+  const [demoAccounts, setDemoAccounts] = useState<User[]>([]);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
   const [appConfig, setAppConfig] = useState<AppConfig | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -157,9 +157,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
 
         await Promise.all([refreshConfig(), sessionPromise, minimumSplash]);
-        await refreshUsersAndDemos();
-        await refreshNotificationsCount();
-        await refreshAdminSession();
+        await Promise.all([
+          refreshUsersAndDemos(),
+          refreshNotificationsCount(),
+          refreshAdminSession(),
+        ]);
       } catch (err) {
         console.error('Auth initialization failed:', err);
       } finally {

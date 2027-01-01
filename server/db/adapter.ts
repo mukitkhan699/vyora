@@ -5,6 +5,7 @@ import { HttpError } from '../errors.ts';
 import { buildProfileUpdates, normalizeAppMediaUrl } from '../profile-validation.ts';
 import { publishNotification } from '../realtime-events.ts';
 import { INITIAL_MESSAGES, INITIAL_NOTIFICATIONS, INITIAL_POSTS, INITIAL_TRENDS, INITIAL_USERS } from './store.ts';
+import { areDemoAccountsEnabled } from '../config.ts';
 import { query, withTransaction } from './pool.ts';
 import { makeAssetPublicIfOwned } from '../storage/b2.ts';
 import { MAX_POST_MEDIA } from '../../src/utils/postMedia.ts';
@@ -272,6 +273,8 @@ export class DatabaseAdapter {
   }
 
   public async seedDemoData(): Promise<void> {
+    if (!areDemoAccountsEnabled()) return;
+
     const seedProfiles = await query(
       'SELECT COUNT(*)::integer AS count FROM zunari_users WHERE public_id = ANY($1::text[])',
       [INITIAL_USERS.map((user) => user.id)],
@@ -413,13 +416,13 @@ export class DatabaseAdapter {
     return userFromRow(row);
   }
 
-  public async getDemoAccounts(): Promise<Array<{ user: User; defaultPassword: string }>> {
+  public async getDemoAccounts(): Promise<Array<{ user: User }>> {
     const result = await query<UserRow>(
       `SELECT ${userColumns} FROM zunari_users
        WHERE public_id = ANY($1::text[]) ORDER BY id`,
       [INITIAL_USERS.map((user) => user.id)],
     );
-    return result.rows.map((row) => ({ user: userFromRow(row), defaultPassword: 'vyora123' }));
+    return result.rows.map((row) => ({ user: userFromRow(row) }));
   }
 
   public async getUsers(): Promise<User[]> {

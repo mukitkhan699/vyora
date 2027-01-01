@@ -5,8 +5,13 @@ import { useAuth } from './AuthContext.tsx';
 import { useRealtime } from './RealtimeContext.tsx';
 import { useToast } from '../components/common/ToastProvider.tsx';
 import { IncomingCallScreen } from '../components/calling/IncomingCallScreen.tsx';
-import { CallOverlay } from '../components/calling/CallOverlay.tsx';
 import type { ActiveCallInfo, IncomingCallInfo, StartCallInput } from '../components/calling/types.ts';
+
+const CallOverlay = React.lazy(() =>
+  import('../components/calling/CallOverlay.tsx').then((module) => ({
+    default: module.CallOverlay,
+  })),
+);
 
 interface CallContextType {
   incomingCall: IncomingCallInfo | null;
@@ -305,12 +310,14 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
         />
       )}
       {activeCall && currentUser && (
-        <CallOverlay
-          call={activeCall}
-          currentUser={currentUser}
-          onEnd={endActiveCall}
-          onError={(message) => showToast(message, 'error')}
-        />
+        <React.Suspense fallback={null}>
+          <CallOverlay
+            call={activeCall}
+            currentUser={currentUser}
+            onEnd={endActiveCall}
+            onError={(message) => showToast(message, 'error')}
+          />
+        </React.Suspense>
       )}
     </CallContext.Provider>
   );

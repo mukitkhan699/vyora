@@ -1,30 +1,27 @@
-// ZUNARI CONTROL CENTER - Simple helper functions
-import React from 'react';
-
 export const ZCC = {
   fmt: {
-    num(v) {
+    num(v: number | string | null | undefined): string {
       if (v === null || v === undefined) return '—';
       return Number(v).toLocaleString('en-US');
     },
-    money(v, dp) {
+    money(v: number | string | null | undefined, dp: number): string {
       if (v === null || v === undefined) return '—';
       const dollars = Number(v);
       if (dp === 0) return '$' + dollars.toLocaleString('en-US');
       return '$' + dollars.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
     },
-    pct(v, dp) {
+    pct(v: number | string | null | undefined, dp: number): string {
       if (v === null || v === undefined) return '—';
       return Number(v).toFixed(dp || 1) + '%';
     },
   },
 
   frag: {
-    badge(label, kind, size) {
+    badge(label: string, kind: string, size: string): string {
       return '<span class="zc-badge ' + kind + ' ' + size + '">' + label + '</span>';
     },
 
-    avatar(initials, hue, size) {
+    avatar(initials: string, hue: string, size: string): string {
       return '<div class="zc-avatar ' + size + '" style="background-color: #F3F4F6">' + initials + '</div>';
     },
   },
@@ -41,20 +38,26 @@ export const ZCC = {
     toast: null,
   },
 
-  go(route) {
+  go(route: string): void {
     this.state.route = route;
   },
 
-  icon(name, className) {
+  icon(name: string, className: string): string {
     return '<use href="#i-' + name + '" class="' + className + '">';
   },
 
-  screens: {},
+  screens: {} as Record<string, unknown>,
   
-  registerScreen(route, config) {
+  registerScreen(route: string, config: unknown): void {
     this.screens[route] = config;
   },
-},
+};
+
+declare global {
+  interface Window {
+    ZCC: typeof ZCC;
+  }
+}
 
 if (typeof window !== 'undefined') {
   window.ZCC = ZCC;

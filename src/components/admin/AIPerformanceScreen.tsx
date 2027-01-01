@@ -78,7 +78,7 @@ export const AIPerformanceScreen: React.FC = () => {
           </div>
         </Card>
         <Card className="p-5">
-          <div class="flex items-center justify-between">
+          <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-neutral-500 uppercase tracking-wide">
                 Average Latency

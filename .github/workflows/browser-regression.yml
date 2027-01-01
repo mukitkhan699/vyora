@@ -1,0 +1,49 @@
+name: Browser regression
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.31.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install chromium
+      - run: pnpm build
+      - name: Start local preview
+        run: |
+          pnpm preview --host 127.0.0.1 --port 4173 > /tmp/vyora-preview.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4173/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/vyora-preview.log
+          exit 1
+      - name: Run browser regression suite
+        run: pnpm test:browser:regression
+        env:
+          BASE_URL: http://127.0.0.1:4173
+          BROWSER_AUTHENTICATED: 'true'
+          BROWSER_RESULTS_DIR: test-results/browser-regression
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-regression-screenshots
+          path: test-results/browser-regression/*.png
+          if-no-files-found: ignore
+          retention-days: 1

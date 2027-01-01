@@ -729,7 +729,7 @@
       </div>
 
       <h3>Seeded demo accounts</h3>
-      <p>All four seed accounts use the password <code>vyora123</code>.</p>
+      <p>Demo accounts are disabled by default. In development or test environments, they require explicit opt-in and a dedicated password configured through <code>DEMO_ACCOUNT_PASSWORD</code>.</p>
       <table>
         <thead><tr><th>Name</th><th>Handle</th><th>Notes</th></tr></thead>
         <tbody>
@@ -857,7 +857,7 @@ npm run build    # vite build</code></pre>
           <tr><td><span class="method post">POST</span></td><td><code>/api/auth/register</code></td><td>Create an account; accepts username, name, password, avatarUrl, bio.</td></tr>
           <tr><td><span class="method get">GET</span></td><td><code>/api/auth/session</code></td><td>Validate the supplied token; returns <code>{ authenticated, user, token }</code>.</td></tr>
           <tr><td><span class="method post">POST</span></td><td><code>/api/auth/logout</code></td><td>Invalidate the supplied session token.</td></tr>
-          <tr><td><span class="method get">GET</span></td><td><code>/api/auth/demo-accounts</code></td><td>Returns all seed users together with their default password.</td></tr>
+          <tr><td><span class="method get">GET</span></td><td><code>/api/auth/demo-accounts</code></td><td>Available only with explicit development/test opt-in; returns account profiles without passwords and otherwise returns 404.</td></tr>
         </tbody>
       </table>
 
@@ -1108,8 +1108,8 @@ npm run dev         # start server and test the UI</code></pre>
           </tr>
           <tr>
             <td>3</td><td><span class="severity sev-high">HIGH</span></td>
-            <td><strong>Authentication bypass.</strong> A supplied password is accepted if it matches the stored password <em>or</em> the literal <code>vyora123</code>, so demo credentials unlock accounts that have custom passwords.</td>
-            <td><code>server/db/adapter.ts:293</code></td>
+            <td><strong>Demo-account credential exposure.</strong> The demo credential was exposed by the account API and UI fallback. Demo seeding and access now require explicit non-production configuration, and the API no longer returns the password.</td>
+            <td><code>server/config.ts</code>, <code>server/db/seed-demo.ts</code>, <code>server/routes/api.ts</code></td>
           </tr>
           <tr>
             <td>4</td><td><span class="severity sev-high">HIGH</span></td>
@@ -1138,8 +1138,8 @@ npm run dev         # start server and test the UI</code></pre>
           </tr>
           <tr>
             <td>9</td><td><span class="severity sev-med">MED</span></td>
-            <td><strong>Demo credentials are publicly enumerable.</strong> <code>/api/auth/demo-accounts</code> returns every account's default password.</td>
-            <td><code>server/routes/api.ts</code> auth demo route</td>
+            <td><strong>Demo credentials were publicly enumerable.</strong> The API no longer returns passwords and demo access is restricted to explicit development/test configuration. This fix is local and requires deployment to protect production.</td>
+            <td><code>server/config.ts</code>, <code>server/routes/api.ts</code></td>
           </tr>
           <tr>
             <td>10</td><td><span class="severity sev-med">MED</span></td>
@@ -1208,7 +1208,7 @@ npm run dev         # start server and test the UI</code></pre>
         <li>Scope notifications by recipient and add a recipient field to every generated notification.</li>
         <li>Store poll votes per user (for example, <code>Map&lt;userId:postId, optionIndex&gt;</code>).</li>
         <li>Allow media-only posts by skipping the content check when media is present.</li>
-        <li>Remove the <code>|| password === 'vyora123'</code> bypass; hash passwords; return 401 when no token is supplied.</li>
+        <li>Keep demo-account seeding opt-in, use a dedicated environment-configured password, and never expose demo credentials to clients.</li>
         <li>Whitelist fields accepted by the profile update endpoint.</li>
         <li>Enforce <code>allowedMimeTypes</code> and the advertised upload size.</li>
         <li>Add tests for auth, posts, poll voting, bookmarks and notifications.</li>

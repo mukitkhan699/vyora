@@ -160,15 +160,15 @@ export const AIConfigurationScreen: React.FC = () => {
           <div className="space-y-3">
             <div className="flex items-center justify-between p-3 border border-white/5 rounded-lg">
               <span className="text-neutral-300">Chat</span>
-              <Toggle value={false} onChange={() => {}} disabled />
+              <Toggle checked={false} onChange={() => {}} disabled />
             </div>
             <div className="flex items-center justify-between p-3 border border-white/5 rounded-lg">
               <span className="text-neutral-300">Completion</span>
-              <Toggle value={false} onChange={() => {}} disabled />
+              <Toggle checked={false} onChange={() => {}} disabled />
             </div>
             <div className="flex items-center justify-between p-3 border border-white/5 rounded-lg">
               <span className="text-neutral-300">Embedding</span>
-              <Toggle value={false} onChange={() => {}} disabled />
+              <Toggle checked={false} onChange={() => {}} disabled />
             </div>
           </div>
         </Card>
@@ -182,15 +182,15 @@ export const AIConfigurationScreen: React.FC = () => {
           <div className="space-y-3">
             <div className="flex items-center justify-between p-3 border border-white/5 rounded-lg">
               <span className="text-neutral-300">Encryption</span>
-              <Toggle value={false} onChange={() => {}} disabled />
+              <Toggle checked={false} onChange={() => {}} disabled />
             </div>
             <div className="flex items-center justify-between p-3 border border-white/5 rounded-lg">
               <span className="text-neutral-300">Audit Logging</span>
-              <Toggle value={false} onChange={() => {}} disabled />
+              <Toggle checked={false} onChange={() => {}} disabled />
             </div>
             <div className="flex items-center justify-between p-3 border border-white/5 rounded-lg">
               <span className="text-neutral-300">Data Privacy</span>
-              <Toggle value={false} onChange={() => {}} disabled />
+              <Toggle checked={false} onChange={() => {}} disabled />
             </div>
           </div>
         </Card>

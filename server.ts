@@ -122,6 +122,7 @@ async function startDevelopmentServer(): Promise<void> {
         next();
         return;
       }
+      applySecurityHeaders(req, res);
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       res.sendFile(path.resolve(distPath, 'index.html'));
     });

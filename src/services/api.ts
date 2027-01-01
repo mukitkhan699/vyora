@@ -567,8 +567,8 @@ class ApiService {
     });
   }
 
-  public async getDemoAccounts(): Promise<{ accounts: Array<User & { defaultPassword?: string }> }> {
-    return this.request<{ accounts: Array<User & { defaultPassword?: string }> }>('/auth/demo-accounts');
+  public async getDemoAccounts(): Promise<{ accounts: User[] }> {
+    return this.request<{ accounts: User[] }>('/auth/demo-accounts');
   }
 
   // Config & System

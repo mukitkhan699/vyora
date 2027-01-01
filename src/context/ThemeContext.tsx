@@ -2,10 +2,13 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export type ThemeMode = 'dark' | 'dim' | 'light';
 export type AccentColor = 'cyan' | 'violet' | 'amber' | 'emerald' | 'coral' | 'blue';
+export type SidebarMode = 'expanded' | 'collapsed';
 
 interface ThemeContextType {
   theme: ThemeMode;
   setTheme: (theme: ThemeMode) => void;
+  sidebar: SidebarMode;
+  setSidebar: (sidebar: SidebarMode) => void;
   accent: AccentColor;
   setAccent: (accent: AccentColor) => void;
   accentHex: string;
@@ -74,6 +77,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
            (localStorage.getItem('telex_accent') as AccentColor) ||
            'cyan';
   });
+  const [sidebar, setSidebar] = useState<SidebarMode>('expanded');
 
   useEffect(() => {
     localStorage.setItem('vyora_theme', theme);
@@ -107,6 +111,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       value={{
         theme,
         setTheme,
+        sidebar,
+        setSidebar,
         accent,
         setAccent,
         accentHex: accentInfo.hex,
